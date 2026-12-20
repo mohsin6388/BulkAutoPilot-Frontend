@@ -1,0 +1,100 @@
+import { useState } from "react";
+import { Bot, CheckCheck, Eye, Inbox as InboxIcon, MessageSquareReply, Send, Users, XCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { A } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import { Alert, Badge, ErrorBox, Loading, PageHead, Progress, useLoad } from "../ui.jsx";
+import { fmtNum, prettyPhone } from "../util.js";
+import { useSocket } from "../socket.js";
+
+const TINT = { send: "bg-blue-50 text-blue-600", ok: "bg-emerald-50 text-emerald-600", read: "bg-sky-50 text-sky-600", bad: "bg-red-50 text-red-600", reply: "bg-amber-50 text-amber-600", ai: "bg-violet-50 text-violet-600", users: "bg-indigo-50 text-indigo-600", inbox: "bg-rose-50 text-rose-600" };
+function Stat({ label, value, sub, icon: Icon, tint = "send" }) {
+  return (
+    <div className="card flex items-start gap-4 !p-5">
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TINT[tint]}`}><Icon size={20} /></span>
+      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{label}</p><p className="mt-1 font-display text-2xl font-bold text-ink-900">{value}</p>{sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}</div>
+    </div>
+  );
+}
+
+function LineChart({ series, lines }) {
+  const W = 760, H = 220, P = { l: 38, r: 10, t: 10, b: 24 };
+  if (!series.length) return <div className="empty small">No data in this period yet.</div>;
+  const max = Math.max(1, ...series.flatMap((d) => lines.map((l) => d[l.key] || 0)));
+  const x = (i) => P.l + (series.length === 1 ? (W - P.l - P.r) / 2 : (i * (W - P.l - P.r)) / (series.length - 1));
+  const y = (v) => P.t + (1 - v / max) * (H - P.t - P.b);
+  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
+  const step = Math.ceil(series.length / 7);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Messages per day">
+        {ticks.map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#e2e8f0" /><text x={P.l - 6} y={y(t) + 4} fontSize="10" textAnchor="end" fill="#64748b">{t}</text></g>)}
+        {series.map((d, i) => (i % step === 0 ? <text key={d.day} x={x(i)} y={H - 6} fontSize="10" textAnchor="middle" fill="#64748b">{d.day.slice(5)}</text> : null))}
+        {lines.map((l) => <polyline key={l.key} fill="none" stroke={l.color} strokeWidth="2" strokeLinejoin="round" points={series.map((d, i) => `${x(i)},${y(d[l.key] || 0)}`).join(" ")} />)}
+        {series.length <= 31 && lines.map((l) => series.map((d, i) => <circle key={l.key + i} cx={x(i)} cy={y(d[l.key] || 0)} r="2.5" fill={l.color} />))}
+      </svg>
+      <div className="row small" style={{ gap: 16 }}>{lines.map((l) => <span key={l.key}><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: l.color, marginRight: 6 }} />{l.label}</span>)}</div>
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { me } = useAuth();
+  const [days, setDays] = useState(30);
+  const { data, error, loading, reload } = useLoad(() => {
+    const to = new Date(); const from = new Date(to.getTime() - (days - 1) * 86400000);
+    return A.get("/dashboard", { from: from.toISOString(), to: to.toISOString() });
+  }, [days]);
+  useSocket("campaign:update", () => reload(true));
+  useSocket("message:status", () => reload(true));
+
+  const m = data?.messages;
+  const { limits, usage } = me;
+  const lim = (k) => (limits?.[k] == null ? "Unlimited" : fmtNum(limits[k]));
+  const meter = (label, k) => (
+    <div key={k}><div className="row between small"><span>{label}</span><span className="muted">{fmtNum(usage?.[k] || 0)} / {lim(k)}</span></div>{limits?.[k] != null && <Progress value={usage?.[k] || 0} max={limits[k]} />}</div>
+  );
+  return (
+    <>
+      <PageHead title="Dashboard" sub={`Welcome, ${me.user.name.split(" ")[0]}`}>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} style={{ width: "auto" }}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select>
+      </PageHead>
+      <ErrorBox error={error} retry={reload} />
+      {loading && !data && <Loading />}
+      {data && (
+        <div className="col">
+          {data.whatsapp.status !== "connected" && <Alert kind="warn">{data.whatsapp.status === "not_connected" ? <>WhatsApp is not connected. <Link to="/whatsapp">Connect now</Link></> : <>A WhatsApp number needs attention. <Link to="/whatsapp">Open WhatsApp settings</Link></>}</Alert>}
+          {!data.automation.enabled && <Alert kind="info">Automation is <b>OFF</b>: the AI will not reply and automatic follow-ups are paused. Use the switch at the top to turn it on.</Alert>}
+          <div className="grid g4">
+            <Stat icon={Send} tint="send" label="Promotional messages sent" value={fmtNum(m.promotionalSent)} sub={`Service: ${fmtNum(m.serviceSent)}`} />
+            <Stat icon={CheckCheck} tint="ok" label="Delivered" value={fmtNum(m.delivered)} sub={`${m.deliveryRate}% delivery rate`} />
+            <Stat icon={Eye} tint="read" label="Read" value={fmtNum(m.read)} sub={`${m.readRate}% of delivered`} />
+            <Stat icon={XCircle} tint="bad" label="Failed" value={fmtNum(m.failed)} />
+            <Stat icon={MessageSquareReply} tint="reply" label="Replies received" value={fmtNum(m.repliesReceived)} sub={`${m.replyRate}% of campaign messages`} />
+            <Stat icon={Bot} tint="ai" label="AI replies" value={fmtNum(data.ai.repliesSent)} sub={`${fmtNum(data.ai.repliesAllTime)} all time`} />
+            <Stat icon={Users} tint="users" label="Contacts" value={fmtNum(data.totals.contacts)} />
+            <Stat icon={InboxIcon} tint="inbox" label="Unread chats" value={fmtNum(data.inbox.unreadConversations)} sub={<Link to="/inbox">Open inbox</Link>} />
+          </div>
+          <div className="card">
+            <h3 className="mb-4 text-base font-bold text-ink-900">Messages per day</h3>
+            <LineChart series={data.series} lines={[{ key: "promotional", label: "Promotional sent", color: "#10b981" }, { key: "delivered", label: "Delivered", color: "#3B4FE0" }, { key: "replies", label: "Replies", color: "#d97706" }, { key: "failed", label: "Failed", color: "#dc2626" }]} />
+          </div>
+          <div className="grid g2">
+            <div className="card col">
+              <h3>Your plan: <span style={{ textTransform: "capitalize" }}>{me.organization.plan}</span> {me.subscription?.daysLeft != null && <span className="muted small">({me.subscription.daysLeft} days left)</span>}</h3>
+              {meter("Contacts", "contacts")}{meter("Bulk messages", "bulkMessages")}{meter("Campaigns", "campaigns")}{meter("Team members", "users")}
+            </div>
+            <div className="card col">
+              <h3>WhatsApp numbers</h3>
+              {data.whatsapp.numbers.length === 0 && <div className="muted">None connected.</div>}
+              {data.whatsapp.numbers.map((n) => (
+                <div key={n.id} className="row between"><span>{prettyPhone(n.displayPhone)}</span><span className="row" style={{ gap: 6 }}><Badge v={n.status} />{n.quality && <Badge v={n.quality}>{n.quality}</Badge>}{n.sendPaused && <Badge v="red">paused</Badge>}{n.reconnectRequired && <Badge v="red">reconnect</Badge>}</span></div>
+              ))}
+              <Link to="/whatsapp" className="small">Manage numbers →</Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
