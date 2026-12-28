@@ -10,17 +10,57 @@ const TONE = {
 };
 const ToastCtx = createContext(null);
 export const useToast = () => useContext(ToastCtx);
+/* What the person can do next, for the error codes the API sends. */
+const ERROR_HELP = {
+  RECONNECT_REQUIRED: "Open the WhatsApp page and connect your number again.",
+  OUTSIDE_WINDOW: "Send an approved template message instead.",
+  SUBSCRIPTION_EXPIRED: "Renew or upgrade your plan in Settings.",
+  PLAN_LIMIT: "Upgrade your plan in Settings.",
+  NUMBER_IN_USE: "Disconnect it from the other workspace first.",
+  PIN_REQUIRED: "Enter the 6-digit PIN of this number.",
+};
+
+function ErrorPopup({ error, more, onClose }) {
+  useEffect(() => {
+    // capture + stop: Escape closes only this popup, not the modal underneath
+    const h = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, [onClose]);
+  const help = ERROR_HELP[error.code];
+  return (
+    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
+      <div role="alertdialog" aria-modal="true" aria-label={error.title} className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600"><XCircle size={24} /></span>
+        <h2 className="mt-3 font-display text-lg font-bold text-ink-900">{error.title}</h2>
+        <p className="mt-1.5 text-sm leading-6 text-ink-600 [overflow-wrap:anywhere]">{error.message}</p>
+        {help && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{help}</p>}
+        {more > 0 && <p className="mt-2 text-xs text-ink-400">{more} more message{more > 1 ? "s" : ""} after this</p>}
+        <button type="button" autoFocus onClick={onClose} className="btn-primary mt-4 w-full justify-center !py-2.5">OK</button>
+      </div>
+    </div>
+  );
+}
+
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [errors, setErrors] = useState([]);
+  const pushError = useCallback((e, title = "Something went wrong") => {
+    const message = typeof e === "string" ? e : e?.message || "Please try again.";
+    // the same error is queued only once
+    setErrors((a) => (a.some((x) => x.message === message) ? a : [...a.slice(-4), { title, message, code: e?.code }]));
+  }, []);
+  const closeError = useCallback(() => setErrors((a) => a.slice(1)), []);
   const push = useCallback((message, kind = "info") => {
     const id = Math.random().toString(36).slice(2);
     setItems((a) => [...a.slice(-3), { id, message, kind }]);
     setTimeout(() => setItems((a) => a.filter((x) => x.id !== id)), kind === "err" ? 7000 : 4500);
   }, []);
-  const api = useRef({ ok: (m) => push(m, "ok"), err: (e) => push(typeof e === "string" ? e : e?.message || "Something went wrong.", "err"), info: (m) => push(m, "info") });
+  const api = useRef({ ok: (m) => push(m, "ok"), err: (e, title) => pushError(e, title), info: (m) => push(m, "info") });
   return (
     <ToastCtx.Provider value={api.current}>
       {children}
+      {errors[0] && <ErrorPopup error={errors[0]} more={errors.length - 1} onClose={closeError} />}
       <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
         {items.map((t) => {
           const [cls, Icon] = TONE[t.kind] || TONE.info;

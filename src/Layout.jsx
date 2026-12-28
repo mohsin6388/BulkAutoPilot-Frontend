@@ -126,6 +126,7 @@ export default function Layout() {
     if (!loc.pathname.startsWith("/inbox")) toast.info(`💬 ${p.contactName || "New message"}: ${String(p.message.text || "").slice(0, 60)}`);
   });
   useSocket("conversation:read", loadUnread);
+  useSocket("app:error", (p) => toast.err(p.message, p.title));
   useSocket("automation:update", (p) => setMe((m) => (m ? { ...m, organization: { ...m.organization, automationEnabled: p.enabled } } : m)));
 
   const toggleAuto = async (on) => {

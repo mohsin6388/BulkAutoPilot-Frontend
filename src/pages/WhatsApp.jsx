@@ -2943,7 +2943,8 @@ function loadFbSdk(appId, version) {
 function ConnectModal({ cfg, mode = "coexistence", onClose, onDone }) {
   const toast = useToast();
   const [step, setStep] = useState(mode === "manual" ? "manual" : "start"); // start | working | pick | pin | manual
-  const [err, setErr] = useState("");
+  // errors open as a popup; an empty value only means "clear", so it is ignored
+  const setErr = (m) => m && toast.err(m, "WhatsApp not connected");
   const [prep, setPrep] = useState(null);
   const [pick, setPick] = useState("");
   const [pin, setPin] = useState("");
@@ -2957,10 +2958,12 @@ function ConnectModal({ cfg, mode = "coexistence", onClose, onDone }) {
 
   useEffect(() => {
     const h = (ev) => {
-      if (!/(^|\.)facebook\.com$/.test(new URL(ev.origin).hostname)) return;
+      let host = "";
+      try { host = new URL(ev.origin).hostname; } catch { return; }
+      if (!/(^|\.)facebook\.com$/.test(host)) return;
       try {
         const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
-        if (d?.type === "WA_EMBEDDED_SIGNUP" && d.event === "FINISH")
+        if (d?.type === "WA_EMBEDDED_SIGNUP" && String(d.event).startsWith("FINISH"))
           sessionRef.current = {
             phoneNumberId: d.data?.phone_number_id,
             wabaId: d.data?.waba_id,
@@ -3035,21 +3038,27 @@ function ConnectModal({ cfg, mode = "coexistence", onClose, onDone }) {
     }
   };
 
+  const reportConnected = (res) => {
+    if (res?.warnings?.length) toast.err(res.warnings.join(" "), "Number saved, but setup is incomplete");
+    else toast.ok("WhatsApp connected.");
+  };
   const complete = async (data = prep, phoneNumberId = pick, pinVal = pin) => {
     setBusy(true);
     setErr("");
     try {
-      await A.post("/whatsapp/connect/complete", {
+      const res = await A.post("/whatsapp/connect/complete", {
         attemptId: data.attemptId,
         phoneNumberId,
         ...(pinVal ? { pin: pinVal } : {}),
       });
-      toast.ok("WhatsApp connected.");
+      reportConnected(res);
       onDone();
     } catch (e) {
       // PIN problems keep the attempt alive: the user can retry without redoing the Meta popup
       setErr(e.message);
-      setStep("pin");
+      // ask for the PIN again only when a PIN is what is needed
+      const num = data?.numbers?.find((x) => x.phoneNumberId === phoneNumberId);
+      setStep(num?.needsPin ? "pin" : "start");
     } finally {
       setBusy(false);
     }
@@ -3060,8 +3069,8 @@ function ConnectModal({ cfg, mode = "coexistence", onClose, onDone }) {
     setBusy(true);
     setErr("");
     try {
-      await A.post("/whatsapp/connect/manual", man);
-      toast.ok("WhatsApp connected.");
+      const res = await A.post("/whatsapp/connect/manual", man);
+      reportConnected(res);
       onDone();
     } catch (e) {
       setErr(e.message);
@@ -3083,8 +3092,7 @@ function ConnectModal({ cfg, mode = "coexistence", onClose, onDone }) {
       locked={step === "working" || busy}
     >
       <div className="col">
-        {err && <Alert kind="err">{err}</Alert>}
-        {step === "start" && (
+                {step === "start" && (
           <>
             <p style={{ margin: 0 }}>
               {mode === "coexistence" ? (
@@ -3303,8 +3311,9 @@ function HealthModal({ number, onClose, onChanged }) {
   const resub = async () => {
     setBusy(true);
     try {
-      await A.post(`/whatsapp/numbers/${number.id}/resubscribe`);
-      toast.ok("Webhook subscription refreshed.");
+      const res = await A.post(`/whatsapp/numbers/${number.id}/resubscribe`);
+      if (res?.warnings?.length) toast.err(res.warnings.join(" "), "Incoming messages not set up");
+      else toast.ok("Webhook subscription refreshed.");
       await run("diagnostics");
     } catch (e) {
       toast.err(e);
