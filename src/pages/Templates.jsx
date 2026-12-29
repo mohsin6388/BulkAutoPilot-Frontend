@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { A } from "../api.js";
 import { Alert, Badge, Confirm, Empty, ErrorBox, Field, Loading, Modal, PageHead, Pager, useLoad, useSubmit, useToast } from "../ui.jsx";
@@ -131,22 +132,26 @@ export default function Templates() {
         <select style={{ width: "auto" }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option><option value="APPROVED">Approved</option><option value="PENDING">Pending</option><option value="REJECTED">Rejected</option><option value="PAUSED">Paused</option></select>
       </div>
       <ErrorBox error={error} retry={reload} />
-      <div className="card flush">
-        {loading && !data ? <Loading /> : data?.items.length === 0 ? <Empty title="No templates yet">Create a template, or press "Sync from WhatsApp" to import the ones already in your account.</Empty> : (
-          <div className="tw"><table className="t"><thead><tr><th>Name</th><th>Category</th><th>Language</th><th>Status</th><th>Updated</th><th /></tr></thead><tbody>
-            {data?.items.map((t) => (
-              <tr key={t.id} className="click" onClick={() => setView(t)}>
-                <td><b>{t.name}</b><div className="muted small ellipsis" style={{ maxWidth: 360 }}>{t.body?.text}</div></td>
-                <td>{cap(t.category?.toLowerCase())}</td><td>{t.language}</td>
-                <td><Badge v={t.status} />{t.status === "REJECTED" && t.rejectedReason && <div className="small" style={{ color: "var(--rd)" }}>{t.rejectedReason}</div>}</td>
-                <td className="small muted nowrap">{fmtDate(t.updatedAt)}</td>
-                <td className="right"><button className="btn sm danger" onClick={(e) => { e.stopPropagation(); setDel(t); }}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody></table></div>
-        )}
-        {data && <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPage} />}
-      </div>
+      {loading && !data ? <Loading /> : data?.items.length === 0 ? <div className="card"><Empty title="No templates yet">Create a template, or press "Sync from WhatsApp" to import the ones already in your account.</Empty></div> : (
+        <div className="grid g2">
+          {data?.items.map((t) => (
+            <article key={t.id} className="card col">
+              <div className="row between" style={{ alignItems: "flex-start" }}>
+                <div style={{ minWidth: 0 }}><b style={{ overflowWrap: "anywhere" }}>{t.name}</b><div className="muted small">{cap(t.category?.toLowerCase())} · {t.language} · Updated {fmtDate(t.updatedAt)}</div></div>
+                <Badge v={t.status} />
+              </div>
+              <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{t.body?.text}</div>
+              {t.status === "REJECTED" && t.rejectedReason && <div className="small" style={{ color: "var(--rd)" }}>{t.rejectedReason}</div>}
+              <div className="row" style={{ marginTop: "auto" }}>
+                {t.status === "APPROVED" && <Link className="btn sm primary" to={`/campaigns/new?template=${t.id}`}>Use in campaign</Link>}
+                <button className="btn sm" onClick={() => setView(t)}>Preview</button>
+                <button className="btn sm danger" onClick={() => setDel(t)}>Delete</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {data && <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPage} />}
       {create && <CreateTemplate onClose={() => setCreate(false)} onSaved={() => { setCreate(false); reload(true); }} />}
       {view && <Modal title={view.name} onClose={() => setView(null)} footer={<button className="btn" onClick={() => setView(null)}>Close</button>}><div className="col"><div className="row"><Badge v={view.status} /><span className="muted small">{view.category} · {view.language} · {view.variableCount} variable(s)</span></div>{view.status === "REJECTED" && <Alert kind="err">Rejected: {view.rejectedReason || "WhatsApp did not give a reason."}</Alert>}<TemplatePreview t={view} /></div></Modal>}
       {del && <Confirm danger title="Delete template?" confirmText="Delete" message={<>"{del.name}" will be deleted from WhatsApp too (all languages of this name). Running campaigns that use it are not affected, but you can no longer use it.</>} onClose={() => setDel(null)} onConfirm={async () => { await A.del(`/templates/${del.id}`); toast.ok("Template deleted."); reload(true); }} />}

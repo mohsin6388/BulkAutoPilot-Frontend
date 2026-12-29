@@ -46,9 +46,9 @@ export default function CampaignDetail() {
         <div className="grid g4 mt">{FUNNEL.map(([k, l]) => <div key={k} className="stat"><span className="l">{l}</span><span className="v" style={{ fontSize: 22 }}>{fmtNum(f[k])}</span></div>)}</div>
         <div className="row mt small muted" style={{ gap: 18 }}><span>Delivery rate <b>{r.deliveryRate}%</b></span><span>Read rate <b>{r.readRate}%</b></span><span>Reply rate <b>{r.replyRate}%</b></span><span>Failure rate <b>{r.failureRate}%</b></span></div>
       </div>
-      {fails.data?.length > 0 && (
+      {fails.data?.items?.length > 0 && (
         <div className="card mb"><h3 className="mb">Why messages failed or were skipped</h3>
-          {fails.data.map((x, i) => <div key={i} className="row between" style={{ borderTop: i ? "1px solid #f1f5f9" : 0, padding: "6px 0" }}><span>{x.message || cap(x.skipReason) || "Unknown error"}{x.code ? <span className="muted small"> (code {x.code})</span> : ""}</span><b>{fmtNum(x.count)}</b></div>)}
+          {fails.data.items.map((x, i) => <div key={i} className="row between" style={{ borderTop: i ? "1px solid #f1f5f9" : 0, padding: "6px 0" }}><span>{x.message || cap(x.skipReason) || "Unknown error"}{x.code ? <span className="muted small"> (code {x.code})</span> : ""}</span><b>{fmtNum(x.count)}</b></div>)}
         </div>
       )}
       <div className="card flush">
