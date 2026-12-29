@@ -1,4 +1,5 @@
 import axios from "axios";
+import { startLoading } from "./loading";
 
 // Access token lives in memory only. The refresh token is an httpOnly cookie (path /api/auth) handled by the browser.
 let accessToken = null;
@@ -56,7 +57,7 @@ function toApiError(err) {
   return new ApiError(d?.message || "Something went wrong. Please try again.", { status: err.response.status, code: d?.code, errors: d?.errors });
 }
 
-const unwrap = (p) => p.then((r) => r.data?.data);
+const unwrap = (p) => { const done = startLoading(); return p.then((r) => r.data?.data).finally(done); };
 export const A = {
   get: (url, params) => unwrap(http.get(url, { params })),
   post: (url, body, cfg) => unwrap(http.post(url, body ?? {}, cfg)),

@@ -84,6 +84,7 @@ export function Loading() {
   return (
     <div className="space-y-3 py-6" role="status" aria-label="Loading">
       <div className="top-loadbar rounded-full bg-emerald-100" />
+      <div className="flex items-center justify-center gap-2 text-sm text-ink-500"><span className="spin" />Loading...</div>
       <Skeleton className="h-6 w-1/3" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
       <Skeleton className="h-40" />
@@ -131,7 +132,7 @@ export function Modal({ title, onClose, children, footer, wide, locked }) {
   }, [onClose, locked]);
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-3" onMouseDown={(e) => { if (e.target === e.currentTarget && !locked) onClose(); }}>
-      <div role="dialog" aria-modal="true" className={`flex max-h-[92vh] w-full ${wide ? "max-w-4xl" : "max-w-lg"} flex-col overflow-hidden rounded-2xl bg-white shadow-2xl`}>
+      <div role="dialog" aria-modal="true" className={`flex max-h-[92vh] w-full ${wide ? "max-w-5xl" : "max-w-xl"} flex-col overflow-hidden rounded-2xl bg-white shadow-2xl`}>
         <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
           <h2 className="font-display text-lg font-bold text-ink-900">{title}</h2>
           {!locked && <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100"><X size={18} /></button>}

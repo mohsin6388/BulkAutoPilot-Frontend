@@ -8,16 +8,17 @@
   :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white; }
 
   /* every text field gets the Visitsly input look; :where() keeps specificity at zero so any utility class still wins */
-  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"])),
-  :where(select),
-  :where(textarea) {
-    @apply w-full rounded-lg border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500;
+  /* plain element selectors (not :where) so Tailwind's reset cannot wipe the padding; utility classes still win */
+  input:not(:where([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"])),
+  select,
+  textarea {
+    @apply w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-base font-normal text-ink-900 placeholder:text-ink-400 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100
   }
-  :where(textarea) { @apply min-h-[90px] resize-y; }
+  textarea { @apply min-h-[140px] resize-y; }
   :where(input[type="file"]) {
     @apply w-full text-sm text-ink-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100;
   }
-  :where(input[type="checkbox"]), :where(input[type="radio"]) { @apply h-4 w-4 shrink-0 accent-brand-600; }
+  :where(input[type="checkbox"]), :where(input[type="radio"]) { @apply h-5 w-5 shrink-0 accent-brand-600; }
 }
 
 @layer components {
@@ -33,12 +34,12 @@
   .card.flush { @apply overflow-hidden !p-0; }
 
   /* ---- shared building blocks used by the pages: .btn (+ .primary .danger .solid .sm .ghost .full) ---- */
-  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-700 shadow-card transition hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-ink-200 bg-white px-5 py-3 text-[15px] font-semibold text-ink-700 shadow-card transition hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-60; }
   .btn.primary { @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800; }
   .btn.danger { @apply border-red-200 bg-white text-red-600 hover:bg-red-50; }
   .btn.danger.solid { @apply border-red-600 bg-red-600 text-white hover:bg-red-700; }
   .btn.ghost { @apply border-transparent bg-transparent shadow-none hover:bg-ink-100; }
-  .btn.sm { @apply px-2.5 py-1.5 text-xs; }
+  .btn.sm { @apply px-3.5 py-2 text-sm; }
   .btn.full { @apply w-full; }
 
   .badge { @apply inline-flex items-center whitespace-nowrap rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600; }
@@ -53,8 +54,8 @@
   .alert.err { @apply border-red-200 bg-red-50 text-red-900; }
   .alert.ok { @apply border-emerald-200 bg-emerald-50 text-emerald-900; }
 
-  label.f { @apply flex flex-col gap-1.5 text-sm font-semibold text-ink-700; }
-  label.f .hint { @apply text-xs font-normal text-ink-500; }
+  label.f { @apply flex flex-col gap-2 text-[15px] font-semibold text-ink-700; }
+  label.f .hint { @apply text-[13px] font-normal text-ink-500; }
   label.f .err { @apply text-xs font-normal text-red-600; }
   .check { @apply flex items-start gap-2 text-sm font-normal text-ink-700; }
   .check input { @apply mt-0.5; }
@@ -166,3 +167,9 @@ html.app-compact { font-size: 14px; }
 .grid { gap: 1rem; }
 
 :root { --g: #10b981; --gl: #ecfdf5; --am: #d97706; --rd: #dc2626; --bd: #eef2f7; }
+
+/* ---- loading feedback ---- */
+.net-bar { position: fixed; inset: 0 0 auto; z-index: 200; height: 3px; }
+button.is-busy { pointer-events: none; opacity: .85; }
+button.is-busy::before { content: ""; flex: none; display: inline-block; width: 1em; height: 1em; margin-right: .45em; vertical-align: -.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: busyspin .7s linear infinite; }
+@keyframes busyspin { to { transform: rotate(360deg); } }
