@@ -137,7 +137,7 @@ export default function Layout() {
 
   const sub = me.subscription;
   const expired = sub && sub.state !== "active";
-  const trialing = org.plan === "trial" && !expired;
+  const trialing = org.plan === "trial" && !expired && !org.lifetimeFreeAccess;
   const waConnected = me.whatsapp.connected > 0;
 
   const isActive = (to) => {
@@ -160,7 +160,7 @@ export default function Layout() {
         </NavLink>
       );
     }
-    const kids = item.children.filter((c) => !c.owner || isOwner);
+    const kids = item.children.filter((c) => (!c.owner || isOwner) && !(me.organization.lifetimeFreeAccess && c.to.endsWith("tab=plan")));
     const active = kids.some((c) => isActive(c.to));
     const isOpen = expanded[item.key];
     return (
@@ -240,7 +240,7 @@ export default function Layout() {
             <button className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={21} /></button>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold tracking-tight text-slate-900">{org.name}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{trialing ? "Free trial" : `${org.plan[0].toUpperCase()}${org.plan.slice(1)} plan`}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">{org.lifetimeFreeAccess ? "Lifetime free access" : trialing ? "Free trial" : `${org.plan[0].toUpperCase()}${org.plan.slice(1)} plan`}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

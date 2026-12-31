@@ -1342,7 +1342,7 @@ export default function Dashboard() {
           <div className="grid g2">
             <div className="card col">
               <h3>
-                Your plan:{" "}
+                {me.organization.lifetimeFreeAccess ? "Usage (lifetime free access)" : <>Your plan:{" "}
                 <span style={{ textTransform: "capitalize" }}>
                   {me.organization.plan}
                 </span>{" "}
@@ -1350,7 +1350,7 @@ export default function Dashboard() {
                   <span className="muted small">
                     ({me.subscription.daysLeft} days left)
                   </span>
-                )}
+                )}</>}
               </h3>
               {meter("Contacts", "contacts")}
               {meter("Bulk messages", "bulkMessages")}

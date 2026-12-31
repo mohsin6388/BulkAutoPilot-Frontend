@@ -776,7 +776,40 @@ function Audit() {
   );
 }
 
+function OwnerControls() {
+  const [email, setEmail] = useState("");
+  const [user, setUser] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn, ok) => {
+    setBusy(true); setMsg(null);
+    try { setUser(await fn()); if (ok) setMsg({ kind: "ok", text: ok }); }
+    catch (e) { setUser(null); setMsg({ kind: "err", text: e.message }); }
+    finally { setBusy(false); }
+  };
+  const value = email.trim().toLowerCase();
+  const check = () => run(() => A.get("/owner/lifetime-access", { email: value }));
+  const change = (enabled) => run(() => A.put("/owner/lifetime-access", { email: value, enabled }), `Lifetime free access ${enabled ? "enabled" : "disabled"} for ${value}.`);
+  return (
+    <div className="card col" style={{ maxWidth: 760 }}>
+      <h3>Lifetime free access</h3>
+      <label className="f">Client's registered email
+        <input type="email" value={email} placeholder="client@example.com" onChange={(e) => { setEmail(e.target.value); setUser(null); setMsg(null); }} />
+      </label>
+      <div className="row">
+        <button type="button" className="btn" disabled={busy || !value} onClick={check}>Check user</button>
+        <button type="button" className="btn primary" disabled={busy || !value} onClick={() => change(true)}>Enable lifetime free access</button>
+        <button type="button" className="btn danger" disabled={busy || !value} onClick={() => change(false)}>Disable lifetime free access</button>
+      </div>
+      {msg && <div role="status" style={{ color: msg.kind === "ok" ? "#047857" : "#dc2626" }}>{msg.text}</div>}
+      {user && <div><b>{user.name || user.email}</b> ({user.email}): lifetime access is <b>{user.lifetimeFreeAccess ? "ON" : "OFF"}</b></div>}
+    </div>
+  );
+}
+
 export default function Settings() {
+  const { me } = useAuth();
+  const lifetime = !!me?.organization?.lifetimeFreeAccess;
   const { isOwner } = useAuth();
   const [tab, setTab] = useState("profile");
   useEffect(() => {
@@ -789,7 +822,8 @@ export default function Settings() {
         tabs={[
           ["profile", "Profile & workspace"],
           ["sending", "Send window"],
-          ["plan", "Plan & usage"],
+          ...(lifetime ? [] : [["plan", "Plan & usage"]]),
+          ...(me?.isAppOwner ? [["owner", "Owner controls"]] : []),
           ["team", "Team"],
           ...(isOwner ? [["audit", "Activity log"]] : []),
         ]}
@@ -798,7 +832,8 @@ export default function Settings() {
       />
       {tab === "profile" && <Profile />}
       {tab === "sending" && <Sending />}
-      {tab === "plan" && <Plan />}
+      {tab === "plan" && (lifetime ? <Profile /> : <Plan />)}
+      {tab === "owner" && me?.isAppOwner && <OwnerControls />}
       {tab === "team" && <Team />}
       {tab === "audit" && isOwner && <Audit />}
     </>

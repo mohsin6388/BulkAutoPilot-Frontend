@@ -60,7 +60,7 @@ describe("every page renders against realistic API payloads", () => {
   }
 });
 
-const CLICKS = [["/settings", "Plan & usage", "Valid until"], ["/settings", "^Team$", "Invite member"], ["/settings", "Activity log", "auth.login"], ["/settings", "Send window", "Send window"], ["/templates", "New template", "Submit for approval"], ["/followups", "New rule", "Add another step"], ["/whatsapp", "Connect number", "Continue with Facebook"], ["/contacts", "Import file", "Upload a"], ["/contacts", "Add contact", "Custom fields"], ["/ai", "Reset to default", "default script"]];
+const CLICKS = [["/settings", "Plan & usage", "Valid until"], ["/settings", "^Team$", "Invite member"], ["/settings", "Activity log", "auth.login"], ["/settings", "Send window", "Send window"], ["/templates", "New template", "Submit for approval"], ["/followups", "New rule", "Add another step"], ["/whatsapp", "Add number", "Continue with Facebook"], ["/contacts", "Import file", "Upload a"], ["/contacts", "Add contact", "Custom fields"], ["/ai", "Reset to default", "default script"]];
 describe("interactions open without crashing", () => {
   for (const [path, btn, text] of CLICKS) {
     it(`${path} -> ${btn}`, async () => {
