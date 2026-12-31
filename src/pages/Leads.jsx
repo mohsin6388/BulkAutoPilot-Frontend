@@ -44,6 +44,17 @@ export default function Leads() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
+  const goTo = useNavigate();
+  // open the chat directly; if the list row has no conversation id, the lead detail provides it
+  const goChat = async (l) => {
+    try {
+      const d = l.conversationId ? l : await A.get(`/leads/${l.id}`);
+      if (d?.conversationId) goTo(`/inbox/${d.conversationId}`);
+      else setOpen(l.id);
+    } catch {
+      setOpen(l.id); // the lead popup shows its own error
+    }
+  };
   const setQd = useMemo(() => debounce((v) => { setQ(v); setPage(1); }, 350), []);
   const { data, error, loading, reload } = useLoad(() => A.get("/leads", { page, limit: 25, status: status || undefined, search: q || undefined }), [page, status, q]);
   useSocket("lead:update", () => reload(true));
@@ -58,8 +69,8 @@ export default function Leads() {
       <ErrorBox error={error} retry={reload} />
       <div className="card flush">
         {loading && !data ? <Loading /> : data?.items.length === 0 ? <Empty title="No leads yet">When a customer replies positively, or the AI marks them as interested, they appear here.</Empty> : (
-          <div className="tw"><table className="t"><thead><tr><th>Lead</th><th>Status</th><th>Last message</th><th>Tags</th><th>When</th></tr></thead><tbody>
-            {data?.items.map((l) => <tr key={l.id} className="click" onClick={() => setOpen(l.id)}><td><b>{l.name || "-"}</b><div className="muted small">{prettyPhone(l.phone)}</div></td><td><Badge v={l.status} /></td><td className="ellipsis small" style={{ maxWidth: 320 }}>{l.lastMessage}</td><td><div className="chips">{(l.tags || []).slice(0, 3).map((t) => <span className="chip" key={t}>{t}</span>)}</div></td><td className="small muted nowrap">{fmtDate(l.lastMessageAt || l.createdAt)}</td></tr>)}
+          <div className="tw"><table className="t"><thead><tr><th>Lead</th><th>Status</th><th>Last message</th><th>Tags</th><th>When</th><th></th></tr></thead><tbody>
+            {data?.items.map((l) => <tr key={l.id} className="click" onClick={() => setOpen(l.id)}><td><b>{l.name || "-"}</b><div className="muted small">{prettyPhone(l.phone)}</div></td><td><Badge v={l.status} /></td><td className="ellipsis small" style={{ maxWidth: 320 }}>{l.lastMessage}</td><td><div className="chips">{(l.tags || []).slice(0, 3).map((t) => <span className="chip" key={t}>{t}</span>)}</div></td><td className="small muted nowrap">{fmtDate(l.lastMessageAt || l.createdAt)}</td><td><button className="btn sm primary" onClick={(e) => { e.stopPropagation(); goChat(l); }}>Open chat</button></td></tr>)}
           </tbody></table></div>
         )}
         {data && <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPage} />}

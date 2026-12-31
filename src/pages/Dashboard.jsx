@@ -1068,23 +1068,18 @@ function LineChart({ series, lines }) {
 
 export default function Dashboard() {
   const { me } = useAuth();
-  const [days, setDays] = useState(30);
+  const [range, setRange] = useState("week");
+  const period = () => {
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth(), day = new Date(y, m, now.getDate());
+    const from = { day, week: new Date(day.getTime() - 6 * 86400000), month: new Date(y, m, 1), prev: new Date(y, m - 1, 1) }[range];
+    return { from: from.toISOString(), to: (range === "prev" ? new Date(new Date(y, m, 1) - 1) : now).toISOString() };
+  };
   const { data, error, loading, reload } = useLoad(() => {
-    const to = new Date();
-    const from = new Date(to.getTime() - (days - 1) * 86400000);
-    return A.get("/dashboard", {
-      from: from.toISOString(),
-      to: to.toISOString(),
-    });
-  }, [days]);
+    return A.get("/dashboard", period());
+  }, [range]);
   const mb = useLoad(() => {
-    const to = new Date();
-    const from = new Date(to.getTime() - (days - 1) * 86400000);
-    return A.get("/dashboard/meta-billing", {
-      from: from.toISOString(),
-      to: to.toISOString(),
-    }).catch(() => null);
-  }, [days]);
+    return A.get("/dashboard/meta-billing", period()).catch(() => null);
+  }, [range]);
   useSocket("campaign:update", () => reload(true));
   useSocket("message:status", () => reload(true));
 
@@ -1111,13 +1106,14 @@ export default function Dashboard() {
         sub={`Welcome, ${me.user.name.split(" ")[0]}`}
       >
         <select
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
+          value={range}
+          onChange={(e) => setRange(e.target.value)}
           style={{ width: "auto" }}
         >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
+          <option value="day">Per day (today)</option>
+          <option value="week">Per week (last 7 days)</option>
+          <option value="month">This month</option>
+          <option value="prev">Previous month</option>
         </select>
       </PageHead>
       <ErrorBox error={error} retry={reload} />
@@ -1205,7 +1201,7 @@ export default function Dashboard() {
             <h3 className="mb-4 text-base font-bold text-ink-900">
               Messages per day
             </h3>
-            <LineChart
+            <BarSeries
               series={data.series}
               lines={[
                 {
@@ -1339,47 +1335,28 @@ export default function Dashboard() {
               </p>
             </div>
           )}
-          <div className="grid g2">
-            <div className="card col">
-              <h3>
-                {me.organization.lifetimeFreeAccess ? "Usage (lifetime free access)" : <>Your plan:{" "}
-                <span style={{ textTransform: "capitalize" }}>
-                  {me.organization.plan}
-                </span>{" "}
-                {me.subscription?.daysLeft != null && (
-                  <span className="muted small">
-                    ({me.subscription.daysLeft} days left)
-                  </span>
-                )}</>}
-              </h3>
-              {meter("Contacts", "contacts")}
-              {meter("Bulk messages", "bulkMessages")}
-              {meter("Campaigns", "campaigns")}
-              {meter("Team members", "users")}
-            </div>
-            <div className="card col">
-              <h3>WhatsApp numbers</h3>
-              {data.whatsapp.numbers.length === 0 && (
-                <div className="muted">None connected.</div>
-              )}
-              {data.whatsapp.numbers.map((n) => (
-                <div key={n.id} className="row between">
-                  <span>{prettyPhone(n.displayPhone)}</span>
-                  <span className="row" style={{ gap: 6 }}>
-                    <Badge v={n.status} />
-                    {n.quality && <Badge v={n.quality}>{n.quality}</Badge>}
-                    {n.sendPaused && <Badge v="red">paused</Badge>}
-                    {n.reconnectRequired && <Badge v="red">reconnect</Badge>}
-                  </span>
-                </div>
-              ))}
-              <Link to="/whatsapp" className="small">
-                Manage numbers →
-              </Link>
-            </div>
-          </div>
         </div>
       )}
     </>
+  );
+}
+
+function BarSeries({ series, lines }) {
+  const keys = lines.map((l) => ({ ...l, key: l.key || l.dataKey }));
+  const max = Math.max(1, ...series.flatMap((d) => keys.map((k) => d[k.key] || 0)));
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 240, overflowX: "auto" }}>
+        {series.map((d, i) => (
+          <div key={i} style={{ flex: 1, minWidth: 34, display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%" }}>
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 2, height: 210 }}>
+              {keys.map((k) => <div key={k.key} title={`${k.label || k.name || k.key}: ${d[k.key] || 0}`} style={{ width: 8, height: `${((d[k.key] || 0) / max) * 100}%`, background: k.color, borderRadius: 3 }} />)}
+            </div>
+            <div className="small muted" style={{ textAlign: "center" }}>{String(d.date || d.day || d._id || "").slice(5)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="row small mt">{keys.map((k) => <span key={k.key}><span style={{ color: k.color }}>■</span> {k.label || k.name || k.key}</span>)}<span className="muted">Highest: {max}</span></div>
+    </div>
   );
 }

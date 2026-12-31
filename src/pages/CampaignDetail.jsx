@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { A } from "../api.js";
 import { useSocket } from "../socket.js";
-import { Alert, Badge, Confirm, Empty, ErrorBox, Loading, PageHead, Pager, Progress, useLoad, useToast } from "../ui.jsx";
+import { Alert, Badge, Confirm, Empty, ErrorBox, Loading, Modal, PageHead, Pager, Progress, useLoad, useToast } from "../ui.jsx";
 import { cap, fmtDate, fmtNum, prettyPhone } from "../util.js";
 
 const FUNNEL = [["total", "Total"], ["pending", "Waiting"], ["sent", "Sent"], ["delivered", "Delivered"], ["read", "Read"], ["replied", "Replied"], ["failed", "Failed"], ["skipped", "Skipped"]];
 
-export default function CampaignDetail() {
-  const { id } = useParams();
+export default function CampaignDetail({ embedId }) {
+  const params = useParams();
+  const id = embedId || params.id;
+  const [why, setWhy] = useState(null);
   const nav = useNavigate();
   const toast = useToast();
   const [page, setPage] = useState(1);
@@ -56,11 +58,12 @@ export default function CampaignDetail() {
           <select style={{ width: "auto" }} value={rs} onChange={(e) => { setRs(e.target.value); setPage(1); }}><option value="">All</option>{["pending", "sent", "delivered", "read", "replied", "failed", "skipped"].map((s) => <option key={s} value={s}>{cap(s)}</option>)}</select></div>
         {rec.loading && !rec.data ? <Loading /> : rec.data?.items.length === 0 ? <Empty title="No recipients here" /> : (
           <div className="tw"><table className="t"><thead><tr><th>Contact</th><th>Status</th><th>Sent</th><th>Delivered</th><th>Read</th><th>Details</th></tr></thead><tbody>
-            {rec.data?.items.map((x) => <tr key={x.id}><td>{x.name || "-"}<div className="muted small">{prettyPhone(x.phone)}</div></td><td><Badge v={x.repliedAt ? "replied" : x.status} /></td><td className="small nowrap">{fmtDate(x.sentAt)}</td><td className="small nowrap">{fmtDate(x.deliveredAt)}</td><td className="small nowrap">{fmtDate(x.readAt)}</td><td className="small">{x.errorMessage || (x.skipReason ? cap(x.skipReason) : "")}</td></tr>)}
+            {rec.data?.items.map((x) => <tr key={x.id}><td>{x.name || "-"}<div className="muted small">{prettyPhone(x.phone)}</div></td><td><Badge v={x.repliedAt ? "replied" : x.status} /></td><td className="small nowrap">{fmtDate(x.sentAt)}</td><td className="small nowrap">{fmtDate(x.deliveredAt)}</td><td className="small nowrap">{fmtDate(x.readAt)}</td><td>{(x.errorMessage || x.skipReason) && <button className="btn sm danger" onClick={() => setWhy(x)}>Why?</button>}</td></tr>)}
           </tbody></table></div>
         )}
         {rec.data && <Pager page={rec.data.page} pages={rec.data.pages} total={rec.data.total} onPage={setPage} />}
       </div>
+      {why && <Modal title="Why the message failed" onClose={() => setWhy(null)}><p className="muted">{why.name || "-"} · {prettyPhone(why.phone)}</p><Alert kind="err">{why.errorMessage || cap(String(why.skipReason).replace(/_/g, " "))}</Alert>{why.errorCode && <p className="small">Error code: {why.errorCode}</p>}</Modal>}
       {confirm === "cancel" && <Confirm danger title="Cancel this campaign?" confirmText="Cancel campaign" message="Messages not yet sent will not be sent. This cannot be undone." onClose={() => setConfirm(null)} onConfirm={async () => { await A.post(`/campaigns/${id}/cancel`); toast.ok("Campaign cancelled."); refresh(); }} />}
       {confirm === "retry" && <Confirm title="Retry failed messages?" confirmText="Retry" message="Failed messages will be queued again. Messages where WhatsApp did not confirm the result are never re-sent automatically, to avoid duplicates." onClose={() => setConfirm(null)} onConfirm={async () => { const r = await A.post(`/campaigns/${id}/retry-failed`); toast.ok(`${r?.requeued ?? 0} queued again.`); refresh(); }} />}
     </>

@@ -60,7 +60,7 @@ describe("every page renders against realistic API payloads", () => {
   }
 });
 
-const CLICKS = [["/settings", "Plan & usage", "Valid until"], ["/settings", "^Team$", "Invite member"], ["/settings", "Activity log", "auth.login"], ["/settings", "Send window", "Send window"], ["/templates", "New template", "Submit for approval"], ["/followups", "New rule", "Add another step"], ["/whatsapp", "Add number", "Continue with Facebook"], ["/contacts", "Import file", "Upload a"], ["/contacts", "Add contact", "Custom fields"], ["/ai", "Reset to default", "default script"]];
+const CLICKS = [["/settings", "Plan & usage", "Valid until"], ["/settings", "^Team$", "Invite member"], ["/settings", "Activity log", "auth.login"], ["/campaigns", "Diwali", "Recipients"], ["/templates", "New template", "Submit for approval"], ["/followups", "New rule", "Add another step"], ["/whatsapp", "Add number", "Continue with Facebook"], ["/contacts", "Import file", "Upload a"], ["/contacts", "Add contact", "Custom fields"], ["/ai", "Reset to default", "default script"]];
 describe("interactions open without crashing", () => {
   for (const [path, btn, text] of CLICKS) {
     it(`${path} -> ${btn}`, async () => {
@@ -73,4 +73,15 @@ describe("interactions open without crashing", () => {
       expect(errs.filter((e) => !/not wrapped in act|act\(/.test(e))).toEqual([]);
     });
   }
+});
+
+describe("removed items stay removed", () => {
+  it.each([["/settings", /Send window/], ["/whatsapp", /Daily sending limit/], ["/", /WhatsApp numbers/]])("%s does not show %s", async (path, text) => {
+    cleanup();
+    render(<MemoryRouter initialEntries={[path]}><ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider></MemoryRouter>);
+    await screen.findAllByText(/Overview/i, {}, { timeout: 4000 }); // wait until the signed-in layout is on screen
+    await new Promise((r) => setTimeout(r, 500));
+    expect(screen.queryByText(text)).toBeNull();
+    cleanup();
+  });
 });

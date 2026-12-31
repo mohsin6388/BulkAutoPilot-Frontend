@@ -114,6 +114,7 @@ export default function Templates() {
   const [q, setQ] = useState("");
   const [create, setCreate] = useState(false);
   const [view, setView] = useState(null);
+  const [chosen, setPick] = useState(null);
   const [del, setDel] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const setQd = useMemo(() => debounce((v) => { setQ(v); setPage(1); }, 350), []);
@@ -124,6 +125,7 @@ export default function Templates() {
     try { const r = await A.post("/templates/sync"); toast.ok(`Synced with WhatsApp${r?.created != null ? `: ${r.created} new, ${r.updated} updated` : ""}.`); reload(true); } catch (e) { toast.err(e); } finally { setSyncing(false); }
   };
 
+  const pick = data?.items.find((t) => t.id === chosen?.id) || data?.items[0];
   return (
     <>
       <PageHead title="Templates" sub="Pre-approved messages you can send in campaigns and follow-ups"><button className="btn" onClick={sync} disabled={syncing}>{syncing ? "Syncing..." : "Sync from WhatsApp"}</button><button className="btn primary" onClick={() => setCreate(true)}>+ New template</button></PageHead>
@@ -133,22 +135,23 @@ export default function Templates() {
       </div>
       <ErrorBox error={error} retry={reload} />
       {loading && !data ? <Loading /> : data?.items.length === 0 ? <div className="card"><Empty title="No templates yet">Create a template, or press "Sync from WhatsApp" to import the ones already in your account.</Empty></div> : (
-        <div className="grid g2">
-          {data?.items.map((t) => (
-            <article key={t.id} className="card col">
-              <div className="row between" style={{ alignItems: "flex-start" }}>
-                <div style={{ minWidth: 0 }}><b style={{ overflowWrap: "anywhere" }}>{t.name}</b><div className="muted small">{cap(t.category?.toLowerCase())} · {t.language} · Updated {fmtDate(t.updatedAt)}</div></div>
-                <Badge v={t.status} />
-              </div>
-              <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{t.body?.text}</div>
-              {t.status === "REJECTED" && t.rejectedReason && <div className="small" style={{ color: "var(--rd)" }}>{t.rejectedReason}</div>}
-              <div className="row" style={{ marginTop: "auto" }}>
-                {t.status === "APPROVED" && <Link className="btn sm primary" to={`/campaigns/new?template=${t.id}`}>Use in campaign</Link>}
-                <button className="btn sm" onClick={() => setView(t)}>Preview</button>
-                <button className="btn sm danger" onClick={() => setDel(t)}>Delete</button>
-              </div>
-            </article>
-          ))}
+        <div className="grid gap-4 lg:grid-cols-[360px_1fr]" style={{ alignItems: "start" }}>
+          <div className="card col">
+            {data?.items.map((t) => (
+              <button type="button" key={t.id} className="row between" style={{ textAlign: "left", padding: 12, borderRadius: 12, border: `1px solid ${pick?.id === t.id ? "#059669" : "#e5e7eb"}` }} onClick={() => setPick(t)}>
+                <span><b style={{ overflowWrap: "anywhere" }}>{t.name}</b><span className="muted small" style={{ display: "block" }}>{t.category} · {t.language}</span></span><Badge v={t.status} />
+              </button>
+            ))}
+          </div>
+          {pick && <div className="card col">
+            <div className="row between"><h3>{pick.name}</h3><Badge v={pick.status} /></div>
+            <TemplatePreview t={pick} />
+            {pick.status === "REJECTED" && pick.rejectedReason && <Alert kind="err">{pick.rejectedReason}</Alert>}
+            <div className="row">
+              <button className="btn danger" onClick={() => setDel(pick)}>Delete from Meta</button>
+              {pick.status === "APPROVED" && <Link className="btn primary" to={`/campaigns/new?template=${pick.id}`}>Use in campaign</Link>}
+            </div>
+          </div>}
         </div>
       )}
       {data && <Pager page={data.page} pages={data.pages} total={data.total} onPage={setPage} />}

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 // import { useEffect, useState } from "react";
 // import { A } from "../api.js";
 // import { useAuth } from "../auth.jsx";
@@ -811,7 +812,9 @@ export default function Settings() {
   const { me } = useAuth();
   const lifetime = !!me?.organization?.lifetimeFreeAccess;
   const { isOwner } = useAuth();
-  const [tab, setTab] = useState("profile");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "profile";
+  const setTab = (t) => setParams({ tab: t });
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
@@ -821,7 +824,6 @@ export default function Settings() {
       <Tabs
         tabs={[
           ["profile", "Profile & workspace"],
-          ["sending", "Send window"],
           ...(lifetime ? [] : [["plan", "Plan & usage"]]),
           ...(me?.isAppOwner ? [["owner", "Owner controls"]] : []),
           ["team", "Team"],

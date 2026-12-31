@@ -29,7 +29,9 @@ function ContactList({ selected, sheetId, onChange }) {
       {loading ? <Loading /> : items.length === 0 ? <div className="muted">No contacts match this filter.</div> : (
         <>
           <label className="check"><input type="checkbox" checked={allOnPage} onChange={() => toggle(items.map((c) => c.id), !allOnPage)} /><b>Select all on this page</b></label>
-          {items.map((c) => <label key={c.id} className="check" style={{ padding: "6px 0" }}><input type="checkbox" checked={sel.has(c.id)} onChange={() => toggle([c.id], !sel.has(c.id))} /><span>{c.name || "(no name)"} <span className="muted">{prettyPhone(c.phone)}</span></span></label>)}
+          <div className="tw" style={{ maxHeight: 340, overflow: "auto" }}><table className="t"><thead><tr><th></th><th>Sr.</th><th>Name</th><th>Mobile</th></tr></thead><tbody>
+            {items.map((c, i) => <tr key={c.id} className="click" onClick={() => toggle([c.id], !sel.has(c.id))}><td><input type="checkbox" readOnly checked={sel.has(c.id)} /></td><td>{(page - 1) * 50 + i + 1}</td><td>{c.name || "-"}</td><td>{prettyPhone(c.phone)}</td></tr>)}
+          </tbody></table></div>
         </>
       )}
       {data && <Pager page={page} pages={pages} total={data.total} onPage={setPage} />}
@@ -37,7 +39,7 @@ function ContactList({ selected, sheetId, onChange }) {
   );
 }
 
-export default function CampaignWizard() {
+export default function CampaignWizard({ onClose }) {
   const { id } = useParams();
   const nav = useNavigate();
   const [query] = useSearchParams();
@@ -45,7 +47,7 @@ export default function CampaignWizard() {
   const { me, loadMe } = useAuth();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [f, setF] = useState({ name: "", numberId: "", templateId: query.get("template") || "", audience: { type: "all" }, variableMap: [], headerMediaUrl: "", followUpRuleId: "", dailyLimit: "100", confirmOptIn: false });
+  const [f, setF] = useState({ name: "", numberId: "", templateId: query.get("template") || "", audience: { type: "contacts", contactIds: [] }, variableMap: [], headerMediaUrl: "", followUpRuleId: "", dailyLimit: "", confirmOptIn: false });
   const [sheet, setSheet] = useState(false);
   const [est, setEst] = useState(null);
   const [test, setTest] = useState({ phone: "", sampleName: "" });
@@ -138,7 +140,7 @@ export default function CampaignWizard() {
               <select value={f.templateId} onChange={(e) => set({ templateId: e.target.value, variableMap: [] })}><option value="">Choose a template...</option>{(tpls.data?.items || []).map((t) => <option key={t.id} value={t.id}>{t.name} · {t.language} · {t.category}</option>)}</select>
             </Field>
             {tpl && <><div className="row"><Badge v="APPROVED" /><span className="muted small">{tpl.language}</span></div><TemplatePreview t={tpl} /></>}
-            {tpl && <div><h3 className="mb">Fill the variables</h3><VariableMap template={tpl} value={f.variableMap} onChange={(v) => set({ variableMap: v })} /></div>}
+            {tpl && tpl.variableCount > 0 && <div><h3 className="mb">Fill the variables</h3><VariableMap template={tpl} value={f.variableMap} onChange={(v) => set({ variableMap: v })} /></div>}
             {mediaHeader && <Field label={`${tpl.header.format.toLowerCase()} link *`} hint="A public https:// link to the file that should be sent with this campaign. Upload a file below to get one."><input value={f.headerMediaUrl} placeholder="https://..." onChange={(e) => set({ headerMediaUrl: e.target.value })} />
               <input type="file" accept={tpl.header.format === "IMAGE" ? "image/jpeg,image/png" : tpl.header.format === "VIDEO" ? "video/mp4" : "application/pdf"} onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; try { const r = await A.upload("/templates/media", file); set({ headerMediaUrl: r.mediaUrl }); toast.ok("File uploaded."); } catch (x) { toast.err(x); } }} /></Field>}
             <div className="card" >
@@ -148,9 +150,7 @@ export default function CampaignWizard() {
             </div>
           </div>
           <div className="card col">
-            <Field label="Contacts per day" hint={!limitOk ? "Enter a whole number from 1 to 5000, or leave empty." : perDay && est ? `Finishes in about ${Math.ceil(est.eligible / perDay)} day(s). Each next day's batch goes at the same time you press Start.` : "Leave empty to send to everyone at once."}>
-              <input type="number" min="1" max="5000" step="1" value={f.dailyLimit} onChange={(e) => set({ dailyLimit: e.target.value })} style={{ maxWidth: 180 }} />
-            </Field>
+
             <Field label="Automatic follow-up (optional)" hint="Send a reminder to people who don't reply. Create rules on the Follow-ups page. Works only while Automation is ON.">
               <select value={f.followUpRuleId} onChange={(e) => set({ followUpRuleId: e.target.value })}><option value="">No follow-up</option>{(rules.data?.items || []).filter((r) => r.enabled).map((r) => <option key={r.id} value={r.id}>{r.name} ({r.steps.length} step{r.steps.length > 1 ? "s" : ""})</option>)}</select>
             </Field>
@@ -161,7 +161,7 @@ export default function CampaignWizard() {
       <div className="card col" style={{ marginTop: 16 }}>
             <label className="check"><input type="checkbox" checked={f.confirmOptIn} onChange={(e) => set({ confirmOptIn: e.target.checked })} /><span><b>I confirm</b> that these contacts agreed to receive WhatsApp messages from my business.</span></label>
         <div className="row between">
-          <button className="btn" onClick={() => nav("/campaigns")} disabled={busy}>Cancel</button>
+          <button className="btn" onClick={() => (onClose ? onClose() : nav("/campaigns"))} disabled={busy}>Cancel</button>
           <div className="row">
             <button className="btn" disabled={busy || !ready} onClick={() => save(false)}>Save draft</button>
             <button className="btn primary" disabled={busy || !ready || !f.confirmOptIn || est?.withinPlan === false} onClick={() => save(true)}>{busy ? "Please wait..." : "Start campaign"}</button>

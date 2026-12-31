@@ -3703,11 +3703,7 @@ function NumberCard({ n, isOwner, onCheck, onDefault, onSync, onDelete }) {
         <Row label="Quality rating">
           {n.quality ? <Badge v={n.quality}>{n.quality}</Badge> : "-"}
         </Row>
-        <Row label="Daily sending limit">
-          {n.dailyLimit
-            ? `${Number(n.dailyLimit).toLocaleString("en-IN")} customers / day`
-            : "-"}
-        </Row>
+
         <Row label="Connected via">
           {n.isCoexistence
             ? "WhatsApp Business app (Coexistence)"

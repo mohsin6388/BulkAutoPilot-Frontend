@@ -35,7 +35,6 @@ const NAV = [
     children: [
       { to: "/settings?tab=team", label: "Team & members", icon: UsersRound },
       { to: "/settings?tab=plan", label: "Plan & usage", icon: CreditCard },
-      { to: "/settings?tab=sending", label: "Send window", icon: CalendarClock },
     ],
   },
   {
@@ -240,7 +239,7 @@ export default function Layout() {
             <button className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={21} /></button>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold tracking-tight text-slate-900">{org.name}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{org.lifetimeFreeAccess ? "Lifetime free access" : trialing ? "Free trial" : `${org.plan[0].toUpperCase()}${org.plan.slice(1)} plan`}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">{org.lifetimeFreeAccess ? "" : trialing ? "Free trial" : `${org.plan[0].toUpperCase()}${org.plan.slice(1)} plan`}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
